@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Audit outputs & local test artifacts
+audited/
+*_Audited.xlsx
+audit_scan_out/
+scan_summary.json
+scan_summary.md
+examples/demo_out/
+examples/demo_source_data.xlsx
+*.tmp
+~$*.xlsx
