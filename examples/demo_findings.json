@@ -1,0 +1,48 @@
+{
+  "overall_assessment": "SYNTHETIC DEMO WORKBOOK (2 worksheets flagged ⚠️: Fig 1 Demo, Fig 2 Demo). Demonstrates CP4 formula-omission detection, CP3 0.1-multiple decimal-tail shift detection, and CP2 3-cell horizontal vector duplicate detection on purely synthetic data.",
+  "limitations": "This is a purely synthetic demonstration workbook created by examples/generate_demo.py to verify end-to-end scanner, annotator, and CP9 validation behavior.",
+  "anomalies": [
+    {
+      "sheet": "Fig 1 Demo",
+      "anchor_row": 4,
+      "atype": "Formula range omission (AVERAGE)",
+      "location": "F4 (omits E4)",
+      "ranges_to_hl": ["E4", "F4"],
+      "values": "F4=AVERAGE(B4:D4)=1.2000; omitted adjacent numeric cell E4=1.8421 (true 4-replicate mean = 1.360525)",
+      "pattern": "Control mean formula AVERAGE(B4:D4) omits populated adjacent replicate E4, whereas Treated row F5 uses AVERAGE(B5:E5).",
+      "risk": "Severe",
+      "evidence": "Directly verifiable formula range inconsistency in F4 vs F5; including E4 changes the Control mean from 1.2000 to 1.360525 (+13.4%).",
+      "explanation": "Could result from an accidental drag/edit error in the formula range or an undocumented outlier exclusion.",
+      "verification": "Inspect the original analysis spreadsheet and verify whether replicate E4 was intentionally excluded under a pre-specified criterion.",
+      "manual": "Yes"
+    },
+    {
+      "sheet": "Fig 1 Demo",
+      "anchor_row": 8,
+      "atype": "0.1-multiple decimal-tail shifts (5/6)",
+      "location": "B8:B13 vs C8:C13",
+      "ranges_to_hl": ["B8:B13", "C8:C13"],
+      "values": "2.4183->1.4183 (-1.0000); 2.6749->1.8749 (-0.8000); 2.1536->1.5921 (-0.5615); 2.8392->1.8392 (-1.0000); 2.5217->1.7217 (-0.8000); 2.7904->1.7904 (-1.0000)",
+      "pattern": "5/6 paired 4-dp values between Cond_A and Cond_B differ by exact multiples of 0.1000 (identical final 3 decimal digits).",
+      "risk": "Severe",
+      "evidence": "Five of six paired differences are exact multiples of 0.1000 (-1.0, -0.8, -1.0, -0.8, -1.0) with no workbook formula linking the two columns.",
+      "explanation": "Cannot be explained by standard rounding or uniform scaling alone; manual verification against raw instrument exports is required.",
+      "verification": "Compare Cond_A and Cond_B against raw plate-reader or instrument export files.",
+      "manual": "Yes"
+    },
+    {
+      "sheet": "Fig 2 Demo",
+      "anchor_row": 4,
+      "atype": "Exact 3-cell horizontal row-vector duplicate",
+      "location": "B4:D4 vs B8:D8",
+      "ranges_to_hl": ["B4:D4", "B8:D8"],
+      "values": "Patient_01 (B4:D4) = Patient_05 (B8:D8) = [0.1427, 0.2819, 0.0643]",
+      "pattern": "Two distinct sample rows share an identical 3-gene expression profile to 4 decimal places.",
+      "risk": "High",
+      "evidence": "All three adjacent measurements (Gene_X, Gene_Y, Gene_Z) match identically between Patient_01 and Patient_05.",
+      "explanation": "May represent an accidental row copy/paste or duplicate patient entry during table assembly.",
+      "verification": "Verify sample IDs and raw qPCR/expression export records for Patient_01 and Patient_05.",
+      "manual": "Yes"
+    }
+  ]
+}
