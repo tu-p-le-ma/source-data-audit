@@ -73,26 +73,33 @@ Classify numeric regions into:
 - **Decimal-place anomalies:** screen (1) exact duplicates; (2–5) same integer + first 1–4+ decimal digits; (6–8) different integers + identical consecutive 2–4+ decimal digits; (9) different integers + identical full fractional part; (10) repeated decimal templates across samples.
 - **Expected-frequency reference:** use `~10^-k` for a specified `k`-digit sequence under a uniform-digit reference, adjusted for `C(N,2)` comparisons, rounding, instrument precision, and formula dependence.
 - **Empirical checks:**
+  - *Leading-digit edits / trailing significant-digit suffix matches:* screen distinct numeric values sharing `≥ 6` identical trailing significant digits (e.g., `0.018056232441646 → 0.0218056232441646` or `0.00158797645651279 → 0.008797645651279` across groups or genes).
   - *Row-clustered precision shifts* (e.g., row 1 has 0–2 dp while subsequent rows have 3–9 dp).
   - *Uniform quantization* (e.g., all values exact multiples of `0.2` or `0.5`) — usually `Low`.
   - *Repeated floor placeholders* (e.g., exact `0.01` mixed among high-precision floats).
   - *Trailing-zero-aware last-digit check:* Excel/XML drops trailing zeros; **exclude `'0'` and test digits `1–9` only** (`χ² > 20.09`, df=8, p < 0.01) both per sheet and per assay sub-block.
+  - *Two-decimal consecutive / repeated digit check (keyboard-walk screening):* on blocks with `≥ 20` 2-dp values, test whether ascending consecutive pairs (`.01, .12, .23, ..., .89`), descending consecutive pairs (`.98, .87, ..., .10`), or repeated pairs (`.11, .22, ..., .99`) significantly exceed random expectation (`~10%`, flagging `≥ 22%` and `z ≥ 3.0`).
+  - *IEEE-754 float-string hygiene:* always normalize binary floating-point display artifacts (e.g., `19.399999999999999` → `19.4`) via cleaned decimal strings before counting decimal places or testing fractional-tail collisions.
 
 ### CP3 — Arithmetic, Formula, Copy-Trace & Relationship Screening
 - Test fixed additive/subtractive offsets (`A = B ± c`), multiplicative/divisive scaling (`A = B × c` or `÷ c`), uniform offsets, mirror/shifted relationships, repeated residuals/noise, high correlation (`r > 0.999`), and overlap after sorting/rank matching.
 - **Empirical checks:**
+  - *Residual logic, random, offset, and direct-copy formulas ("forgotten formulas"):* scan every `<f>` cell (including expanded shared formulas) for unremoved formulas left in data regions — specifically (a) random/noise generators (`RAND`, `RANDBETWEEN`, `RANDARRAY`, `NORM.INV`/`NORMINV` with `RAND`); (b) logical/conditional branching (`IF`, `IFS`, `AND`, `OR`, `NOT`, `XOR`, `SWITCH`, `CHOOSE`, `IFERROR`, `IFNA`); (c) hard-coded additive/subtractive constant shifts or non-power-of-10 scaling of another cell (`=B3+10`, `=C4-1.1`, `=D5*0.85`); (d) direct cell-copy references (`=B3`, `=Sheet1!C5`) inside supposedly independent groups; and (e) pure literal arithmetic (`=15.3+2.4`) or other non-standard formulas outside routine summary/statistical functions.
   - *Arithmetic progressions* across rows/columns (constant step `< 1e-4`).
   - *Fixed multiplicative ratio templates* across replicate rows without scaling formulas (e.g., `[0.85, 0.95, 1.05, 1.15, 1.00] × mean`).
   - *Back-calculated replicates:* high-precision (9–16 dp) inputs whose `AVERAGE` equals an exact short decimal (0–6 dp) or simple fraction.
-  - *Integer-shifted fractional tails:* `≥4–5 dp` tails differing by exact integers across distinct metrics/groups/sheets/files.
-  - *0.1-multiple decimal-tail shifts:* paired columns of `≥4 dp` values differing by exact multiples of `0.1` (identical final 3 of 4 decimal digits, e.g., `1.8568 → 0.8568`, `5.4169 → 4.8169`).
-  - *Large-integer `mod 1000` / `mod 100` shifts:* integers `≥ 1,000` (e.g., flow cytometry cell counts) sharing identical last 3 (or 2) digits across distinct groups, panels, or files (exact multiples of 1,000 or 100).
+  - *Integer-shifted fractional tails:* `≥4–5 dp` tails differing by exact integers across distinct metrics/groups/sheets/files (applying birthday-paradox expectation filtering `C(N,2) × 10^-k` for isolated 4-dp collisions).
+  - *0.1-multiple decimal-tail shifts:* paired columns of `≥4 dp` values (`n ≥ 4`, or `n ≥ 3` when all cells have `≥5 dp`, such as triplicate qPCR panels) differing by exact multiples of `0.1` (e.g., `6.74603786644527 → 5.64603786644527`).
+  - *Large-integer `mod 1000` / `mod 100` shifts:* integers `≥ 1,000` (e.g., flow cytometry MFI or cell counts) sharing identical last 3 digits across distinct groups/columns **within the same sheet** as well as across sheets or files (exact multiples of 1,000).
+  - *Intra-column fixed row-offset (`offset +k`) block duplications & shifts:* within long cohort columns (`n ≥ 20`), screen for fixed row offsets (`k ≥ 5`) showing high exact-duplicate clusters or exact constant-step shifts (e.g., `0.0025`, `0.01`, `1.0`), and check paired adjacent columns at the same offset `+k`.
+  - *Doubled or mirrored half-row cohorts:* on even-length animal/survival rows (`n = 2m ≥ 8`), test whether the second half (`m+1..2m`) is an exact copy, reverse mirror, or exact multiset permutation of the first half (`1..m`).
   - *Per-day monotonic ascending sorting* in longitudinal animal/tumor cohorts.
 - High correlation alone is not evidence of an anomaly; inspect biological, normalization, and formula explanations first.
 
 ### CP4 — Statistical Consistency Review
-- Expand Excel shared formulas (`t="shared"`). Check `#REF!`, `#DIV/0!`, wrong row/column references, cached vs recalculated discrepancies, and **silent omission of adjacent populated numeric replicates in `AVERAGE(...)`**.
-- Verify Mean/SD/SEM, totals, ratios, fold changes, `TTEST` formulas, and unusually low replicate variance where raw values are present.
+- Expand Excel shared formulas (`t="shared"`). Check `#REF!`, `#DIV/0!`, wrong row/column references, cached vs recalculated discrepancies, **silent omission of adjacent populated numeric replicates in `AVERAGE(...)`**, and all `suspicious_residual_formulas` flagged by `audit_scan.py` (verifying whether each residual logic/offset/copy/random formula reflects legitimate normalization vs. an unremoved data-editing formula).
+- Verify **both formula-based and hardcoded (value-only)** Mean/SD/SEM columns against adjacent horizontal or vertical replicate blocks (detecting silent omission of Replicate 1 or miscalculated summaries even when formulas were pasted as values), plus totals, ratios, fold changes, `TTEST` formulas, and unusually low replicate variance.
+- **Shared-cohort structural integrity:** when the same cohort columns appear across multiple sheets, check for row-order shifts, single-cell value discrepancies, missing paired entries, and orphaned numeric entries separated by blank rows below the table.
 - **Domain-formula check:** when linked sheets exist, verify implied biological formulas (e.g., cytotoxicity specific lysis `(Co-culture − T alone) / (100 − T alone) × 100`).
 - Do not infer significance, statistical test type, sample size, or paired structure unless supported by the workbook.
 
@@ -108,15 +115,17 @@ Build `findings.json` using neutral, cautious wording (**never allege fabricatio
 - **Multi-anomaly cells:** consolidate into one primary record where appropriate, list all anomaly tags, highlight by highest risk level.
 - **Mandatory false-positive filter before escalating:**
   - Exclude within-column repeating decimal substrings caused by per-donor normalization to a common control denominator.
+  - Exclude discrete small-integer rational denominators (`d ≤ 100`, e.g., `16/21 = 0.7619` or ELDA `100/x` reciprocals) that naturally produce matching 4-dp fractional parts.
   - Exclude low-significant-digit scientific notation repeats (e.g., 2-sig-fig qPCR `2^-ΔCt` values like `1.5e-7`, `3.7e-7`).
-  - Exclude short-tail collisions within random expectation `C(N,2) × 10^-k`.
+  - Exclude isolated short-tail collisions within birthday-paradox random expectation `C(N,2) × 10^-k`.
+  - Automatically clear benign dual-stratification panels where two binary splits of the same cohort share 100% identical union multisets (`Counter(A1 ∪ A2) == Counter(B1 ∪ B2)`).
   - Downgrade row-clustered export precision, fixed integer denominators (`0.2%`), and 1-dp small-N ties to `Low`/`Medium`.
-  - Note clearly when cross-panel overlap could represent an intentional shared reference cohort.
+  - Note clearly when cross-panel overlap could represent an intentional shared reference cohort (while still checking for row-order shifts, missing entries, or orphaned cells).
 - **Risk tiers:**
   - `Low`: weak pattern, plausibly chance, rounding, or format difference.
   - `Medium`: unusual pattern (e.g., systematic row-1 precision shift, widespread per-day ascending sorting, unexplained control ties) warranting manual verification.
-  - `High`: multiple/repeated observations giving substantial non-random evidence (e.g., severe terminal-digit skew across assay blocks, repeated 3-variable row duplicates, cross-model 7-dp duplicates, linked-sheet formula mismatches, back-calculated replicates).
-  - `Severe`: strong, directly demonstrable problems (definite calculation errors materially affecting results, arithmetic progressions, widespread fixed-ratio templates, full-block/full-column exact duplicates, systematic cross-panel `0.1`-multiple or `mod 1000` shifts).
+  - `High`: multiple/repeated observations giving substantial non-random evidence (e.g., severe terminal-digit skew across assay blocks, repeated 3-variable row duplicates, cross-model 7-dp duplicates, linked-sheet formula mismatches, back-calculated replicates, unexplained residual `IF`/logical override or direct-copy formulas in raw data regions).
+  - `Severe`: strong, directly demonstrable problems (definite calculation errors materially affecting results, residual `RAND`/`RANDBETWEEN` or hard-coded constant-offset/scaling formulas inside supposedly independent raw measurements, arithmetic progressions, widespread fixed-ratio templates, full-block/full-column exact duplicates, systematic cross-panel `0.1`-multiple or `mod 1000` shifts).
 - **`findings.json` schema:**
   ```json
   {
